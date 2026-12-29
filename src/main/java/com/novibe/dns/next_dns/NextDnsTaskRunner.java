@@ -14,6 +14,8 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import static com.novibe.common.config.EnvironmentVariables.*;
 import static java.util.Objects.nonNull;
@@ -57,6 +59,9 @@ public class NextDnsTaskRunner extends DnsTaskRunner {
 
             Log.step("Obtain rewrite lists from %s sources".formatted(rewriteSources.size()));
             List<BypassRoute> overrides = overrideListsLoader.fetchWebsites(rewriteSources);
+            Set<String> sourceDomains = overrides.stream()
+                    .map(BypassRoute::website)
+                    .collect(Collectors.toSet());
 
             if (COMPRESS) {
                 HostsCompressor.compress(overrides);
@@ -69,7 +74,8 @@ public class NextDnsTaskRunner extends DnsTaskRunner {
 
             Log.step("Prepare rewrites");
             Map<String, CreateRewriteDto> requests = nextDnsRewriteService.buildNewRewrites(overrides);
-            List<CreateRewriteDto> createRewriteDtos = nextDnsRewriteService.cleanupOutdatedAndExcluded(requests);
+            List<CreateRewriteDto> createRewriteDtos =
+                    nextDnsRewriteService.cleanupOutdatedAndExcluded(requests, sourceDomains);
 
             Log.step("Save rewrites");
             nextDnsRewriteService.saveRewrites(createRewriteDtos);
